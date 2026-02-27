@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Long Polling Demo</title>
+        <style>
+            * {
+                box-sizing: border-box;
+                margin: 0;
+                padding: 0;
+            }
+            body {
+                font-family: sans-serif;
+                max-width: 600px;
+                margin: 40px auto;
+                padding: 0 20px;
+            }
+            h1 {
+                margin-bottom: 20px;
+            }
+            #messages {
+                border: 1px solid #ccc;
+                border-radius: 6px;
+                height: 300px;
+                overflow-y: auto;
+                padding: 12px;
+                margin-bottom: 16px;
+            }
+            #messages .msg {
+                padding: 6px 0;
+                border-bottom: 1px solid #eee;
+            }
+            #messages .msg:last-child {
+                border-bottom: none;
+            }
+            .time {
+                color: #888;
+                font-size: 0.8em;
+                margin-left: 8px;
+            }
+            .status {
+                color: #888;
+                font-size: 0.85em;
+                margin-bottom: 12px;
+            }
+            form {
+                display: flex;
+                gap: 8px;
+            }
+            input {
+                flex: 1;
+                padding: 8px 12px;
+                border: 1px solid #ccc;
+                border-radius: 4px;
+                font-size: 1em;
+            }
+            button {
+                padding: 8px 20px;
+                border: none;
+                border-radius: 4px;
+                background: #4a90d9;
+                color: #fff;
+                font-size: 1em;
+                cursor: pointer;
+            }
+            button:hover {
+                background: #357abd;
+            }
+        </style>
+    </head>
+    <body>
+        <h1>Long Polling Demo</h1>
+        <p class="status">Status: <span id="status">Connecting...</span></p>
+        <div id="messages"></div>
+        <form id="form">
+            <input id="input" type="text" placeholder="Type a message..." autocomplete="off" required />
+            <button type="submit">Send</button>
+        </form>
+
+        <script>
+            const messagesEl = document.getElementById("messages");
+            const statusEl = document.getElementById("status");
+            const form = document.getElementById("form");
+            const input = document.getElementById("input");
+
+            function addMessage(text, timestamp) {
+                const div = document.createElement("div");
+                div.className = "msg";
+                const time = new Date(timestamp).toLocaleTimeString();
+                div.innerHTML = `${text} <span class="time">${time}</span>`;
+                messagesEl.appendChild(div);
+                messagesEl.scrollTop = messagesEl.scrollHeight;
+            }
+
+            // Long polling loop
+            async function poll() {
+                statusEl.textContent = "Polling...";
+                try {
+                    const res = await fetch("/poll");
+
+                    if (res.status === 200) {
+                        const data = await res.json();
+                        addMessage(data.message, data.timestamp);
+                    }
+                } catch (err) {
+                    statusEl.textContent = "Error — retrying in 3s...";
+                    await new Promise((r) => setTimeout(r, 3000));
+                }
+
+                poll();
+            }
+
+            form.addEventListener("submit", async (e) => {
+                e.preventDefault();
+                const message = input.value.trim();
+                if (!message) return;
+                input.value = "";
+
+                try {
+                    await fetch("/send", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ message }),
+                    });
+                } catch (err) {
+                    addMessage("(failed to send)", Date.now());
+                }
+            });
+
+            poll();
+        </script>
+    </body>
+</html>
