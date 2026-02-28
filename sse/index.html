@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>SSE Live Feed</title>
+
+        <style>
+            * {
+                box-sizing: border-box;
+                margin: 0;
+                padding: 0;
+                font-family: Arial, sans-serif;
+            }
+
+            body {
+                background: white;
+                color: black;
+                padding: 30px;
+            }
+
+            h1 {
+                margin-bottom: 10px;
+            }
+
+            .container {
+                display: flex;
+                gap: 40px;
+                margin-top: 20px;
+            }
+
+            .panel {
+                width: 300px;
+            }
+
+            .panel h2 {
+                margin-bottom: 10px;
+            }
+
+            .row {
+                margin-bottom: 10px;
+            }
+
+            .feed {
+                border: 1px solid black;
+                padding: 10px;
+                height: 400px;
+                overflow-y: auto;
+            }
+
+            .event {
+                border-bottom: 1px solid black;
+                padding: 6px 0;
+                font-size: 14px;
+            }
+
+            button {
+                padding: 6px 10px;
+                margin-right: 5px;
+                margin-top: 10px;
+                cursor: pointer;
+                background: white;
+                border: 1px solid black;
+            }
+
+            button:disabled {
+                opacity: 0.5;
+                cursor: not-allowed;
+            }
+        </style>
+    </head>
+    <body>
+        <h1>SSE Live Feed</h1>
+        <p>Real-time events via Server-Sent Events</p>
+
+        <div class="container">
+            <!-- Status Panel -->
+            <div class="panel">
+                <h2>Connection</h2>
+
+                <div class="row">Status: <span id="conn-status">Idle</span></div>
+                <div class="row">Time: <span id="time-display">--:--:--</span></div>
+                <div class="row">Server Uptime: <span id="uptime">—</span></div>
+                <div class="row">Events Received: <span id="count">0</span></div>
+
+                <button id="btn-connect" onclick="connect()">Connect</button>
+                <button id="btn-disconnect" onclick="disconnect()" disabled>Stop</button>
+                <br />
+                <button onclick="clearFeed()">Clear Feed</button>
+            </div>
+
+            <!-- Feed Panel -->
+            <div style="flex: 1">
+                <h2>Event Stream</h2>
+                <div class="feed" id="feed">
+                    <div id="empty-msg">No events yet — click Connect</div>
+                </div>
+            </div>
+        </div>
+
+        <script>
+            let es = null;
+            let count = 0;
+
+            function connect() {
+                if (es) return;
+
+                es = new EventSource("/events");
+                setStatus("Connecting...");
+
+                es.onopen = () => setStatus("Connected");
+
+                es.onmessage = (e) => {
+                    const empty = document.getElementById("empty-msg");
+                    if (empty) empty.remove();
+
+                    const data = JSON.parse(e.data);
+                    count++;
+                    document.getElementById("count").textContent = count;
+
+                    if (data.type === "tick") {
+                        update("time-display", data.time);
+                        update("uptime", data.uptime + "s");
+                        addEvent(`Tick — uptime: ${data.uptime}s`);
+                    } else if (data.type === "alert") {
+                        addEvent(`Alert — ${data.message}`);
+                    } else if (data.type === "connected") {
+                        addEvent(`Connected — ${data.message}`);
+                    }
+                };
+
+                es.onerror = () => {
+                    setStatus("Disconnected");
+                    addEvent("Connection lost");
+                    es.close();
+                    es = null;
+                    toggleButtons(false);
+                };
+
+                toggleButtons(true);
+            }
+
+            function disconnect() {
+                if (es) {
+                    es.close();
+                    es = null;
+                }
+                setStatus("Disconnected");
+                addEvent("Manually disconnected");
+                toggleButtons(false);
+            }
+
+            function setStatus(text) {
+                document.getElementById("conn-status").textContent = text;
+            }
+
+            function update(id, value) {
+                document.getElementById(id).textContent = value;
+            }
+
+            function addEvent(text) {
+                const feed = document.getElementById("feed");
+                const div = document.createElement("div");
+                div.className = "event";
+                div.textContent = text;
+                feed.prepend(div);
+
+                while (feed.children.length > 50) {
+                    feed.removeChild(feed.lastChild);
+                }
+            }
+
+            function clearFeed() {
+                document.getElementById("feed").innerHTML = "";
+                count = 0;
+                document.getElementById("count").textContent = "0";
+            }
+
+            function toggleButtons(connected) {
+                document.getElementById("btn-connect").disabled = connected;
+                document.getElementById("btn-disconnect").disabled = !connected;
+            }
+        </script>
+    </body>
+</html>
