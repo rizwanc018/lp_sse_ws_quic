@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>WS Chat</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&display=swap" rel="stylesheet" />
+
+<style>
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+:root {
+  --bg: #ffffff;
+  --text: #000000;
+  --border: #000000;
+}
+
+body {
+  font-family: 'Inter', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.app {
+  width: 100%;
+  max-width: 520px;
+  height: 85vh;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+}
+
+header {
+  font-size: 11px;
+  padding: 14px 0;
+  text-align: center;
+  border-bottom: 1px solid var(--border);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+#messages {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px;
+}
+
+.msg {
+  max-width: 75%;
+  padding: 8px 10px;
+  font-size: 14px;
+  line-height: 1.4;
+  /* border: 1px solid var(--border); */
+}
+
+.msg.self {
+  align-self: flex-end;
+}
+
+.msg.other {
+  align-self: flex-start;
+}
+
+footer {
+  display: flex;
+  border-top: 1px solid var(--border);
+}
+
+input {
+  flex: 1;
+  border: none;
+  outline: none;
+  padding: 14px;
+  font-size: 14px;
+  font-family: inherit;
+}
+
+button {
+  border: none;
+  border-left: 1px solid var(--border);
+  background: var(--bg);
+  padding: 0 20px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #000;
+  color: #fff;
+}
+
+button:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <header id="status">connecting...</header>
+  <div id="messages"></div>
+  <footer>
+    <input id="input" placeholder="Type..." disabled />
+    <button id="send" disabled>Send</button>
+  </footer>
+</div>
+
+<script>
+const messagesEl = document.getElementById("messages");
+const inputEl = document.getElementById("input");
+const sendBtn = document.getElementById("send");
+const statusEl = document.getElementById("status");
+
+let ws;
+
+function connect() {
+  ws = new WebSocket(`ws://${location.host}`);
+
+  ws.onopen = () => {
+    statusEl.textContent = "connected";
+    inputEl.disabled = false;
+    sendBtn.disabled = false;
+    inputEl.focus();
+  };
+
+  ws.onclose = () => {
+    statusEl.textContent = "reconnecting...";
+    inputEl.disabled = true;
+    sendBtn.disabled = true;
+    setTimeout(connect, 2000);
+  };
+
+  ws.onmessage = (e) => {
+    const msg = JSON.parse(e.data);
+    addMessage(msg.text, msg.type === "self");
+  };
+}
+
+function addMessage(text, self) {
+  const div = document.createElement("div");
+  div.className = "msg " + (self ? "self" : "other");
+  div.textContent = text;
+  messagesEl.appendChild(div);
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+
+function send() {
+  const text = inputEl.value.trim();
+  if (!text || ws.readyState !== WebSocket.OPEN) return;
+  ws.send(JSON.stringify({ text }));
+  inputEl.value = "";
+}
+
+sendBtn.onclick = send;
+inputEl.addEventListener("keydown", e => e.key === "Enter" && send());
+
+connect();
+</script>
+
+</body>
+</html>
