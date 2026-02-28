@@ -5,20 +5,15 @@ const app = express();
 const PORT = 3000;
 
 app.use(express.json());
-
-// Waiting clients — each entry is a response object held open
+// Waiting clients 
 let waitingClients = [];
 
-// Serve the HTML client
-app.get("/", (req, res) => {
-    res.sendFile(path.join(__dirname, "index.html"));
-});
+app.use(express.static(__dirname));
 
 app.get("/poll", (req, res) => {
     waitingClients.push(res);
     console.log({ waitingClients });
 
-    // 30-second timeout — if no message arrives, respond with 204 so client re-polls
     const timeout = setTimeout(() => {
         const index = waitingClients.indexOf(res);
         if (index !== -1) {
@@ -47,7 +42,6 @@ app.post("/send", (req, res) => {
 
     const data = { message, timestamp: Date.now() };
 
-    // Respond to all waiting clients with the new message
     const clients = waitingClients;
     waitingClients = [];
     clients.forEach((clientRes) => clientRes.json(data));
